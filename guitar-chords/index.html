@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guitar Chords / 吉他和弦</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header>
+    <h1>🎸 <span>吉他和弦</span></h1>
+    <div class="controls">
+      <input type="search" id="search" placeholder="搜索和弦，例如 Am7…">
+      <div class="filter-group" id="filter-group"></div>
+      <div class="view-toggle">
+        <button class="view-btn active" data-mode="graphic" title="图形视图">图</button>
+        <button class="view-btn" data-mode="ascii"   title="ASCII 视图">字</button>
+        <button class="view-btn" data-mode="both"    title="两种视图">全</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div id="chord-grid"></div>
+  </main>
+
+  <!-- Detail Modal -->
+  <div class="modal-overlay" id="modal-overlay">
+    <div class="modal">
+      <button class="close-btn" id="modal-close">×</button>
+      <div class="modal-title" id="modal-title"></div>
+      <div class="modal-subtitle" id="modal-subtitle"></div>
+      <div id="modal-svg"></div>
+      <pre class="ascii-box" id="modal-ascii"></pre>
+    </div>
+  </div>
+
+  <script src="chords-data.js"></script>
+  <script src="render.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
