@@ -87,6 +87,11 @@ function scoreVoicing(pos, root, tuning) {
   s -= pos.filter(function(f){ return f === null; }).length * 12;
   s += pos.filter(function(f){ return f !== null; }).length * 4;
   var fr = pos.filter(function(f){ return f !== null && f > 0; });
-  if (fr.length) s -= Math.max.apply(null, fr) * 2;
+  if (fr.length) {
+    var maxFr = Math.max.apply(null, fr);
+    var minFr = Math.min.apply(null, fr);
+    s -= maxFr * 5;        // stronger high-position penalty
+    if (minFr <= 3) s += 20; // bonus for open-position region
+  }
   return s;
 }
