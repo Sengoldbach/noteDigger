@@ -8,7 +8,7 @@
 // buildASCII(positions, tuningLabels)
 //   Generates a Unicode box-art diagram with N-string borders (not hardcoded 6).
 
-const SVG_NS = "http://www.w3.org/2000/svg";
+var SVG_NS = "http://www.w3.org/2000/svg";
 
 function el(tag, attrs) {
   attrs = attrs || {};
@@ -140,7 +140,7 @@ function buildSVG(positions, tuningLabels, size) {
     var sx  = padSide + si * cellW;
 
     if (pos === null) {
-      // muted ✕
+      // muted X
       var hs = size * 0.055;
       var yBase = padTop - hs - size * 0.02;
       svg.appendChild(el("line", {
@@ -154,7 +154,7 @@ function buildSVG(positions, tuningLabels, size) {
         stroke: "var(--mute)", "stroke-width": 1.8, "stroke-linecap": "round",
       }));
     } else if (pos === 0) {
-      // open ○
+      // open circle
       svg.appendChild(el("circle", {
         cx: sx, cy: padTop - size * 0.06,
         r:  size * 0.05,
@@ -208,52 +208,37 @@ function buildASCII(positions, tuningLabels) {
 
   // Header row: X / O / space per string
   var header = positions.map(function(p){
-    return p === null ? '✕' : p === 0 ? '○' : ' ';
+    return p === null ? 'X' : p === 0 ? 'O' : ' ';
   }).join(' ');
 
-  // Box-drawing helpers for N strings
-  // Each string column is 3 chars wide, separated by ┼/╪ etc.
-  function makeTop(nut) {
-    var inner = Array(N).join(nut ? '═══╤' : '───┬') + (nut ? '═══' : '───');
-    return nut
-      ? '╔' + inner.slice(0,-1).replace(/╤$/, '') + '╤' + '═══╗'
-      : '┌' + inner + '┐';
-  }
-
   function makeTop2() {
-    // Build it piece by piece for clarity
     if (showNut) {
       var mid = '';
       for (var i = 0; i < N; i++) {
-        mid += '═══';
-        if (i < N - 1) mid += '╤';
+        mid += '===';
+        if (i < N - 1) mid += 'T';
       }
-      return '╔' + mid + '╗';
+      return 'F' + mid + 'F';
     } else {
       var mid2 = '';
       for (var i2 = 0; i2 < N; i2++) {
-        mid2 += '───';
-        if (i2 < N - 1) mid2 += '┬';
+        mid2 += '---';
+        if (i2 < N - 1) mid2 += '+';
       }
-      return '┌' + mid2 + '┐';
+      return '+' + mid2 + '+';
     }
   }
 
   function makeMid() {
+    var m = '';
+    for (var i = 0; i < N; i++) {
+      m += '---';
+      if (i < N - 1) m += '+';
+    }
     if (showNut) {
-      var m = '';
-      for (var i = 0; i < N; i++) {
-        m += '───';
-        if (i < N - 1) m += '┼';
-      }
-      return '╟' + m + '╢';
+      return 'I' + m + 'I';
     } else {
-      var m2 = '';
-      for (var i2 = 0; i2 < N; i2++) {
-        m2 += '───';
-        if (i2 < N - 1) m2 += '┼';
-      }
-      return '├' + m2 + '┤';
+      return '+' + m + '+';
     }
   }
 
@@ -261,17 +246,17 @@ function buildASCII(positions, tuningLabels) {
     if (showNut) {
       var b = '';
       for (var i = 0; i < N; i++) {
-        b += '═══';
-        if (i < N - 1) b += '╧';
+        b += '===';
+        if (i < N - 1) b += 'B';
       }
-      return '╚' + b + '╝';
+      return 'L' + b + 'J';
     } else {
       var b2 = '';
       for (var i2 = 0; i2 < N; i2++) {
-        b2 += '───';
-        if (i2 < N - 1) b2 += '┴';
+        b2 += '---';
+        if (i2 < N - 1) b2 += '+';
       }
-      return '└' + b2 + '┘';
+      return '+' + b2 + '+';
     }
   }
 
@@ -284,13 +269,12 @@ function buildASCII(positions, tuningLabels) {
   for (var f = 1; f <= FRETS; f++) {
     var cells = positions.map(function(pos){
       var fretLocal = (pos === null || pos === 0) ? 0 : pos - fretOffset;
-      return fretLocal === f ? ' ● ' : '   ';
+      return fretLocal === f ? ' * ' : '   ';
     });
 
-    var L = showNut ? '║' : '│';
-    var R = showNut ? '║' : '│';
-    var sep = '|';
-    lines.push('  ' + L + cells.join(sep) + R);
+    var L = showNut ? '|' : '|';
+    var R = showNut ? '|' : '|';
+    lines.push('  ' + L + cells.join('|') + R);
 
     if (f < FRETS) {
       lines.push('  ' + makeMid());
@@ -300,7 +284,6 @@ function buildASCII(positions, tuningLabels) {
   lines.push('  ' + makeBot());
 
   var labelRow = labels.map(function(l){
-    // Centre label in a 3-char field
     var s = ' ' + l + ' ';
     if (s.length > 3) s = l.slice(0, 3);
     if (s.length < 3) s = s + ' ';

@@ -1,25 +1,38 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Guitar Chords / 吉他和弦</title>
+  <title>Guitar Chords</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
   <header>
-    <h1>🎸 <span>吉他和弦</span></h1>
-    <div class="controls">
-      <input type="search" id="search" placeholder="搜索和弦，例如 Am7…">
-      <div class="filter-group" id="filter-group"></div>
+    <h1>Guitar <span>Chords</span></h1>
+    <div class="header-right">
+      <div class="tuning-row">
+        <label for="tuning-select">Tuning:</label>
+        <select id="tuning-select"></select>
+      </div>
       <div class="view-toggle">
-        <button class="view-btn active" data-mode="graphic" title="图形视图">图</button>
-        <button class="view-btn" data-mode="ascii"   title="ASCII 视图">字</button>
-        <button class="view-btn" data-mode="both"    title="两种视图">全</button>
+        <button class="view-btn active" data-mode="graphic" title="Graphic view">Graphic</button>
+        <button class="view-btn" data-mode="ascii"   title="ASCII view">ASCII</button>
+        <button class="view-btn" data-mode="both"    title="Both views">Both</button>
       </div>
     </div>
   </header>
+
+  <div class="filter-bar">
+    <div class="filter-row">
+      <span class="filter-label">Root:</span>
+      <div class="filter-group" id="root-filter"></div>
+    </div>
+    <div class="filter-row">
+      <span class="filter-label">Type:</span>
+      <div class="filter-group" id="type-filter"></div>
+    </div>
+  </div>
 
   <main>
     <div id="chord-grid"></div>
@@ -28,15 +41,22 @@
   <!-- Detail Modal -->
   <div class="modal-overlay" id="modal-overlay">
     <div class="modal">
-      <button class="close-btn" id="modal-close">×</button>
+      <button class="close-btn" id="modal-close">x</button>
       <div class="modal-title" id="modal-title"></div>
       <div class="modal-subtitle" id="modal-subtitle"></div>
       <div id="modal-svg"></div>
       <pre class="ascii-box" id="modal-ascii"></pre>
+      <div class="voicing-nav">
+        <button id="prev-voicing" disabled>&#8592; Prev</button>
+        <span id="voicing-indicator">1 / 1</span>
+        <button id="next-voicing" disabled>Next &#8594;</button>
+      </div>
     </div>
   </div>
 
-  <script src="chords-data.js"></script>
+  <script src="music.js"></script>
+  <script src="tunings.js"></script>
+  <script src="engine.js"></script>
   <script src="render.js"></script>
   <script src="app.js"></script>
 </body>

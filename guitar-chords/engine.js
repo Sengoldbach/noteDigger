@@ -12,13 +12,13 @@
 // string: null = muted, 0 = open, n = fret number.
 
 function findVoicings(rootNote, intervals, tuning, maxFret, maxSpan, maxResults) {
-  if (maxFret   === undefined) maxFret   = 12;
-  if (maxSpan   === undefined) maxSpan   = 3;
-  if (maxResults=== undefined) maxResults= 6;
+  if (maxFret    === undefined) maxFret    = 12;
+  if (maxSpan    === undefined) maxSpan    = 3;
+  if (maxResults === undefined) maxResults = 6;
 
-  const chordSet = new Set(intervals.map(function(i){ return (rootNote + i) % 12; }));
-  const candidates = [];
-  const seen = new Set();
+  var chordSet = new Set(intervals.map(function(i){ return (rootNote + i) % 12; }));
+  var candidates = [];
+  var seen = new Set();
 
   // Per string: which frets produce chord tones? null = muted option.
   var opts = tuning.map(function(open) {

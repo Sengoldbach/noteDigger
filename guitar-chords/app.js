@@ -1,122 +1,313 @@
-/* ── state ─────────────────────────────────────────────────── */
-let activeCategory = "All";
-let searchQuery    = "";
-let viewMode       = "graphic"; // "graphic" | "ascii" | "both"
+// ── State ─────────────────────────────────────────────────────────────────────
+var tuningName  = 'Standard (EADGBE)';
+var filterRoot  = 0;    // C=0 by default
+var filterType  = null; // null = show all chord types
+var viewMode    = 'graphic';
+var cache       = {};
 
-/* ── DOM refs ──────────────────────────────────────────────── */
-const grid         = document.getElementById("chord-grid");
-const searchInput  = document.getElementById("search");
-const filterGroup  = document.getElementById("filter-group");
-const modalOverlay = document.getElementById("modal-overlay");
-const modalTitle   = document.getElementById("modal-title");
-const modalSub     = document.getElementById("modal-subtitle");
-const modalSVG     = document.getElementById("modal-svg");
-const modalASCII   = document.getElementById("modal-ascii");
+// Modal voicing navigator state
+var modalChordRoot = 0;
+var modalChordType = null;
+var modalVoicings  = [];
+var modalVoicingIdx = 0;
 
-/* ── build category filters ────────────────────────────────── */
-function buildFilters() {
-  const cats = ["All", ...CATEGORIES];
-  cats.forEach(cat => {
-    const btn = document.createElement("button");
-    btn.className = "filter-btn" + (cat === "All" ? " active" : "");
-    btn.textContent = cat;
-    btn.addEventListener("click", () => {
-      activeCategory = cat;
-      document.querySelectorAll(".filter-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      render();
-    });
-    filterGroup.appendChild(btn);
+// ── DOM refs ──────────────────────────────────────────────────────────────────
+var grid           = document.getElementById('chord-grid');
+var modalOverlay   = document.getElementById('modal-overlay');
+var modalTitle     = document.getElementById('modal-title');
+var modalSub       = document.getElementById('modal-subtitle');
+var modalSVGEl     = document.getElementById('modal-svg');
+var modalASCIIEl   = document.getElementById('modal-ascii');
+var modalClose     = document.getElementById('modal-close');
+var prevVoicingBtn = document.getElementById('prev-voicing');
+var nextVoicingBtn = document.getElementById('next-voicing');
+var voicingInd     = document.getElementById('voicing-indicator');
+var tuningSelect   = document.getElementById('tuning-select');
+var rootFilterEl   = document.getElementById('root-filter');
+var typeFilterEl   = document.getElementById('type-filter');
+
+// ── Voicing cache ─────────────────────────────────────────────────────────────
+function getVoicings(root, typeId) {
+  var k = root + ':' + typeId + ':' + tuningName;
+  if (!cache[k]) {
+    var t = null;
+    for (var i = 0; i < CHORD_TYPES.length; i++) {
+      if (CHORD_TYPES[i].id === typeId) { t = CHORD_TYPES[i]; break; }
+    }
+    if (!t) return [];
+    cache[k] = findVoicings(root, t.intervals, TUNINGS[tuningName]);
+  }
+  return cache[k];
+}
+
+// ── Build tuning selector ─────────────────────────────────────────────────────
+function buildTuningSelect() {
+  Object.keys(TUNINGS).forEach(function(name) {
+    var opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    if (name === tuningName) opt.selected = true;
+    tuningSelect.appendChild(opt);
+  });
+
+  tuningSelect.addEventListener('change', function() {
+    tuningName = tuningSelect.value;
+    cache = {}; // clear cache on tuning change
+    render();
   });
 }
 
-/* ── view-mode toggle ──────────────────────────────────────── */
-document.querySelectorAll(".view-btn").forEach(btn => {
-  btn.addEventListener("click", () => {
+// ── Build root note filter buttons ────────────────────────────────────────────
+function buildRootFilter() {
+  // "All" button
+  var allBtn = document.createElement('button');
+  allBtn.className = 'filter-btn' + (filterRoot === null ? ' active' : '');
+  allBtn.textContent = 'All';
+  allBtn.addEventListener('click', function() {
+    filterRoot = null;
+    updateRootButtons();
+    render();
+  });
+  rootFilterEl.appendChild(allBtn);
+
+  // One button per chromatic note
+  CHROMATIC.forEach(function(note, idx) {
+    var btn = document.createElement('button');
+    btn.className = 'filter-btn' + (filterRoot === idx ? ' active' : '');
+    btn.textContent = note;
+    btn.dataset.root = idx;
+    btn.addEventListener('click', function() {
+      filterRoot = idx;
+      updateRootButtons();
+      render();
+    });
+    rootFilterEl.appendChild(btn);
+  });
+}
+
+function updateRootButtons() {
+  var btns = rootFilterEl.querySelectorAll('.filter-btn');
+  btns.forEach(function(btn, i) {
+    if (i === 0) {
+      btn.classList.toggle('active', filterRoot === null);
+    } else {
+      btn.classList.toggle('active', filterRoot === (i - 1));
+    }
+  });
+}
+
+// ── Build chord type filter buttons ───────────────────────────────────────────
+function buildTypeFilter() {
+  // "All" button
+  var allBtn = document.createElement('button');
+  allBtn.className = 'filter-btn' + (filterType === null ? ' active' : '');
+  allBtn.textContent = 'All';
+  allBtn.addEventListener('click', function() {
+    filterType = null;
+    updateTypeButtons();
+    render();
+  });
+  typeFilterEl.appendChild(allBtn);
+
+  // One button per chord type
+  CHORD_TYPES.forEach(function(ct) {
+    var btn = document.createElement('button');
+    btn.className = 'filter-btn' + (filterType === ct.id ? ' active' : '');
+    btn.textContent = ct.label;
+    btn.dataset.typeId = ct.id;
+    btn.addEventListener('click', function() {
+      filterType = ct.id;
+      updateTypeButtons();
+      render();
+    });
+    typeFilterEl.appendChild(btn);
+  });
+}
+
+function updateTypeButtons() {
+  var btns = typeFilterEl.querySelectorAll('.filter-btn');
+  btns.forEach(function(btn, i) {
+    if (i === 0) {
+      btn.classList.toggle('active', filterType === null);
+    } else {
+      btn.classList.toggle('active', filterType === CHORD_TYPES[i - 1].id);
+    }
+  });
+}
+
+// ── View-mode toggle ──────────────────────────────────────────────────────────
+document.querySelectorAll('.view-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() {
     viewMode = btn.dataset.mode;
-    document.querySelectorAll(".view-btn").forEach(b => b.classList.remove("active"));
-    btn.classList.add("active");
+    document.querySelectorAll('.view-btn').forEach(function(b) {
+      b.classList.remove('active');
+    });
+    btn.classList.add('active');
     render();
   });
 });
 
-/* ── search ────────────────────────────────────────────────── */
-searchInput.addEventListener("input", e => {
-  searchQuery = e.target.value.trim().toLowerCase();
-  render();
-});
+// ── Chord display name helper ─────────────────────────────────────────────────
+function chordName(rootIdx, chordType) {
+  return CHROMATIC[rootIdx] + chordType.suffix;
+}
 
-/* ── main render ───────────────────────────────────────────── */
-function render() {
-  const filtered = CHORDS.filter(c => {
-    const catOk  = activeCategory === "All" || c.category === activeCategory;
-    const nameOk = c.name.toLowerCase().includes(searchQuery);
-    return catOk && nameOk;
+// ── Build a single chord card ─────────────────────────────────────────────────
+function buildCard(rootIdx, chordType) {
+  var voicings = getVoicings(rootIdx, chordType.id);
+  if (!voicings.length) return null;
+
+  var positions = voicings[0];
+  var labels    = TUNING_LABELS[tuningName];
+  var name      = chordName(rootIdx, chordType);
+
+  var card = document.createElement('div');
+  card.className = 'chord-card';
+
+  var nameEl = document.createElement('div');
+  nameEl.className = 'chord-name';
+  nameEl.textContent = name;
+
+  var typeEl = document.createElement('div');
+  typeEl.className = 'chord-category';
+  typeEl.textContent = chordType.label;
+
+  card.appendChild(nameEl);
+  card.appendChild(typeEl);
+
+  if (viewMode === 'graphic' || viewMode === 'both') {
+    card.appendChild(buildSVG(positions, labels, 168));
+  }
+
+  if (viewMode === 'ascii' || viewMode === 'both') {
+    var pre = document.createElement('pre');
+    pre.className = 'ascii-box';
+    pre.textContent = buildASCII(positions, labels);
+    card.appendChild(pre);
+  }
+
+  card.addEventListener('click', function() {
+    openModal(rootIdx, chordType);
   });
 
-  grid.innerHTML = "";
+  return card;
+}
 
-  if (!filtered.length) {
-    grid.innerHTML = '<p class="no-results">没有找到匹配的和弦</p>';
+// ── Main render ───────────────────────────────────────────────────────────────
+function render() {
+  grid.innerHTML = '';
+
+  // Determine what to show based on filters
+  var rootsToShow  = [];
+  var typesToShow  = [];
+
+  if (filterRoot !== null) {
+    rootsToShow = [filterRoot];
+  } else {
+    for (var ri = 0; ri < CHROMATIC.length; ri++) rootsToShow.push(ri);
+  }
+
+  if (filterType !== null) {
+    for (var ti = 0; ti < CHORD_TYPES.length; ti++) {
+      if (CHORD_TYPES[ti].id === filterType) {
+        typesToShow = [CHORD_TYPES[ti]];
+        break;
+      }
+    }
+  } else {
+    typesToShow = CHORD_TYPES.slice();
+  }
+
+  // Guard: if both null prompt user to narrow down (168 cards is a lot)
+  if (filterRoot === null && filterType === null) {
+    var msg = document.createElement('p');
+    msg.className = 'no-results';
+    msg.textContent = 'Select a root note or chord type above to display chords.';
+    grid.appendChild(msg);
     return;
   }
 
-  filtered.forEach(chord => {
-    const card = document.createElement("div");
-    card.className = "chord-card";
-
-    const name = document.createElement("div");
-    name.className = "chord-name";
-    name.textContent = chord.name;
-
-    const cat = document.createElement("div");
-    cat.className = "chord-category";
-    cat.textContent = chord.category;
-
-    card.appendChild(name);
-    card.appendChild(cat);
-
-    if (viewMode === "graphic" || viewMode === "both") {
-      card.appendChild(buildSVG(chord, 168));
-    }
-
-    if (viewMode === "ascii" || viewMode === "both") {
-      const pre = document.createElement("pre");
-      pre.className = "ascii-box";
-      pre.textContent = buildASCII(chord);
-      card.appendChild(pre);
-    }
-
-    card.addEventListener("click", () => openModal(chord));
-    grid.appendChild(card);
+  var count = 0;
+  rootsToShow.forEach(function(ri) {
+    typesToShow.forEach(function(ct) {
+      var card = buildCard(ri, ct);
+      if (card) {
+        grid.appendChild(card);
+        count++;
+      }
+    });
   });
+
+  if (!count) {
+    var noMsg = document.createElement('p');
+    noMsg.className = 'no-results';
+    noMsg.textContent = 'No voicings found for this combination.';
+    grid.appendChild(noMsg);
+  }
 }
 
-/* ── modal ─────────────────────────────────────────────────── */
-function openModal(chord) {
-  modalTitle.textContent  = chord.name;
-  modalSub.textContent    = chord.category;
+// ── Modal ─────────────────────────────────────────────────────────────────────
+function openModal(rootIdx, chordType) {
+  modalChordRoot  = rootIdx;
+  modalChordType  = chordType;
+  modalVoicings   = getVoicings(rootIdx, chordType.id);
+  modalVoicingIdx = 0;
 
-  modalSVG.innerHTML = "";
-  modalSVG.appendChild(buildSVG(chord, 240));
+  modalTitle.textContent = chordName(rootIdx, chordType);
+  modalSub.textContent   = chordType.label + ' — ' + tuningName;
 
-  modalASCII.textContent = buildASCII(chord);
-
-  modalOverlay.classList.add("open");
+  renderModalVoicing();
+  modalOverlay.classList.add('open');
 }
 
-document.getElementById("modal-close").addEventListener("click", closeModal);
-modalOverlay.addEventListener("click", e => {
+function renderModalVoicing() {
+  if (!modalVoicings.length) return;
+
+  var positions = modalVoicings[modalVoicingIdx];
+  var labels    = TUNING_LABELS[tuningName];
+
+  modalSVGEl.innerHTML = '';
+  modalSVGEl.appendChild(buildSVG(positions, labels, 240));
+
+  modalASCIIEl.textContent = buildASCII(positions, labels);
+
+  // Update navigator
+  voicingInd.textContent = (modalVoicingIdx + 1) + ' / ' + modalVoicings.length;
+  prevVoicingBtn.disabled = modalVoicingIdx === 0;
+  nextVoicingBtn.disabled = modalVoicingIdx === modalVoicings.length - 1;
+}
+
+prevVoicingBtn.addEventListener('click', function() {
+  if (modalVoicingIdx > 0) {
+    modalVoicingIdx--;
+    renderModalVoicing();
+  }
+});
+
+nextVoicingBtn.addEventListener('click', function() {
+  if (modalVoicingIdx < modalVoicings.length - 1) {
+    modalVoicingIdx++;
+    renderModalVoicing();
+  }
+});
+
+modalClose.addEventListener('click', closeModal);
+modalOverlay.addEventListener('click', function(e) {
   if (e.target === modalOverlay) closeModal();
 });
-document.addEventListener("keydown", e => {
-  if (e.key === "Escape") closeModal();
+document.addEventListener('keydown', function(e) {
+  if (!modalOverlay.classList.contains('open')) return;
+  if (e.key === 'Escape') { closeModal(); return; }
+  if (e.key === 'ArrowLeft')  { prevVoicingBtn.click(); return; }
+  if (e.key === 'ArrowRight') { nextVoicingBtn.click(); return; }
 });
 
 function closeModal() {
-  modalOverlay.classList.remove("open");
+  modalOverlay.classList.remove('open');
 }
 
-/* ── init ──────────────────────────────────────────────────── */
-buildFilters();
+// ── Init ──────────────────────────────────────────────────────────────────────
+buildTuningSelect();
+buildRootFilter();
+buildTypeFilter();
 render();
