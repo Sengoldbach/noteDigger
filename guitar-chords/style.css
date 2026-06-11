@@ -197,6 +197,53 @@ main {
 /* SVG diagram sits inline */
 .chord-card svg { display: block; }
 
+/* ── Notes toggle & pills ────────────────────────────────────────────────────── */
+.notes-toggle {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.22rem 0.65rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.15s;
+  margin-top: -0.25rem;
+}
+.notes-toggle:hover { color: var(--text); border-color: var(--accent); }
+.notes-toggle.active { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+.notes-row {
+  display: none;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.notes-row.visible { display: flex; }
+
+.note-pill {
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: 4px;
+  padding: 0.15rem 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.02em;
+}
+
+/* Modal notes row — always visible */
+.modal-notes {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-top: -0.5rem;
+}
+.modal-notes .note-pill {
+  font-size: 0.9rem;
+  padding: 0.2rem 0.65rem;
+}
+
 /* ASCII view */
 .chord-card .ascii-box {
   font-family: "Courier New", monospace;

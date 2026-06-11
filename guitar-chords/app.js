@@ -27,6 +27,7 @@ var tuningSelect   = document.getElementById('tuning-select');
 var rootFilterEl   = document.getElementById('root-filter');
 var typeFilterEl   = document.getElementById('type-filter');
 var bassFilterEl   = document.getElementById('bass-filter');
+var modalNotesEl   = document.getElementById('modal-notes');
 
 // ── Voicing cache ─────────────────────────────────────────────────────────────
 function getVoicings(root, typeId) {
@@ -188,6 +189,13 @@ document.querySelectorAll('.view-btn').forEach(function(btn) {
   });
 });
 
+// ── Chord tone names ──────────────────────────────────────────────────────────
+function chordToneNames(rootIdx, chordType) {
+  return chordType.intervals.map(function(i) {
+    return CHROMATIC[(rootIdx + i) % 12];
+  });
+}
+
 // ── Chord display name helper ─────────────────────────────────────────────────
 function chordName(rootIdx, chordType) {
   var name = CHROMATIC[rootIdx] + chordType.suffix;
@@ -229,6 +237,29 @@ function buildCard(rootIdx, chordType) {
     pre.textContent = buildASCII(positions, labels);
     card.appendChild(pre);
   }
+
+  // ── Notes toggle ──────────────────────────────────────────────────────────
+  var notesRow = document.createElement('div');
+  notesRow.className = 'notes-row';
+
+  chordToneNames(rootIdx, chordType).forEach(function(note) {
+    var pill = document.createElement('span');
+    pill.className = 'note-pill';
+    pill.textContent = note;
+    notesRow.appendChild(pill);
+  });
+
+  var notesBtn = document.createElement('button');
+  notesBtn.className = 'notes-toggle';
+  notesBtn.textContent = '构成音';
+  notesBtn.addEventListener('click', function(e) {
+    e.stopPropagation();
+    var shown = notesRow.classList.toggle('visible');
+    notesBtn.classList.toggle('active', shown);
+  });
+
+  card.appendChild(notesBtn);
+  card.appendChild(notesRow);
 
   card.addEventListener('click', function() {
     openModal(rootIdx, chordType);
@@ -299,6 +330,14 @@ function openModal(rootIdx, chordType) {
 
   modalTitle.textContent = chordName(rootIdx, chordType);
   modalSub.textContent   = chordType.label + ' — ' + tuningName;
+
+  modalNotesEl.innerHTML = '';
+  chordToneNames(rootIdx, chordType).forEach(function(note) {
+    var pill = document.createElement('span');
+    pill.className = 'note-pill';
+    pill.textContent = note;
+    modalNotesEl.appendChild(pill);
+  });
 
   renderModalVoicing();
   modalOverlay.classList.add('open');
