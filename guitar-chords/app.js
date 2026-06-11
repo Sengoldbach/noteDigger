@@ -189,11 +189,14 @@ document.querySelectorAll('.view-btn').forEach(function(btn) {
   });
 });
 
-// ── Chord tone names ──────────────────────────────────────────────────────────
-function chordToneNames(rootIdx, chordType) {
-  return chordType.intervals.map(function(i) {
-    return CHROMATIC[(rootIdx + i) % 12];
-  });
+// ── Actual sounding notes from a voicing ─────────────────────────────────────
+function voicingNoteNames(positions, tuning) {
+  return positions
+    .map(function(f, i) {
+      if (f === null) return null;
+      return CHROMATIC[(tuning[i] + f) % 12];
+    })
+    .filter(function(n) { return n !== null; });
 }
 
 // ── Chord display name helper ─────────────────────────────────────────────────
@@ -242,7 +245,7 @@ function buildCard(rootIdx, chordType) {
   var notesRow = document.createElement('div');
   notesRow.className = 'notes-row';
 
-  chordToneNames(rootIdx, chordType).forEach(function(note) {
+  voicingNoteNames(positions, TUNINGS[tuningName]).forEach(function(note) {
     var pill = document.createElement('span');
     pill.className = 'note-pill';
     pill.textContent = note;
@@ -331,14 +334,6 @@ function openModal(rootIdx, chordType) {
   modalTitle.textContent = chordName(rootIdx, chordType);
   modalSub.textContent   = chordType.label + ' — ' + tuningName;
 
-  modalNotesEl.innerHTML = '';
-  chordToneNames(rootIdx, chordType).forEach(function(note) {
-    var pill = document.createElement('span');
-    pill.className = 'note-pill';
-    pill.textContent = note;
-    modalNotesEl.appendChild(pill);
-  });
-
   renderModalVoicing();
   modalOverlay.classList.add('open');
 }
@@ -348,11 +343,20 @@ function renderModalVoicing() {
 
   var positions = modalVoicings[modalVoicingIdx];
   var labels    = TUNING_LABELS[tuningName];
+  var tuning    = TUNINGS[tuningName];
 
   modalSVGEl.innerHTML = '';
   modalSVGEl.appendChild(buildSVG(positions, labels, 240));
 
   modalASCIIEl.textContent = buildASCII(positions, labels);
+
+  modalNotesEl.innerHTML = '';
+  voicingNoteNames(positions, tuning).forEach(function(note) {
+    var pill = document.createElement('span');
+    pill.className = 'note-pill';
+    pill.textContent = note;
+    modalNotesEl.appendChild(pill);
+  });
 
   // Update navigator
   voicingInd.textContent = (modalVoicingIdx + 1) + ' / ' + modalVoicings.length;
