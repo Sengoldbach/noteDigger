@@ -11,20 +11,24 @@
 // Returns an array of position arrays: each position array has one entry per
 // string: null = muted, 0 = open, n = fret number.
 
-function findVoicings(rootNote, intervals, tuning, maxFret, maxSpan, maxResults) {
+// bassNote: required note on the lowest sounding string (null = same as rootNote)
+function findVoicings(rootNote, intervals, tuning, bassNote, maxFret, maxSpan, maxResults) {
+  if (bassNote   === undefined || bassNote === null) bassNote = rootNote;
   if (maxFret    === undefined) maxFret    = 12;
   if (maxSpan    === undefined) maxSpan    = 3;
   if (maxResults === undefined) maxResults = 6;
 
-  var chordSet = new Set(intervals.map(function(i){ return (rootNote + i) % 12; }));
+  var chordSet   = new Set(intervals.map(function(i){ return (rootNote + i) % 12; }));
+  var bassNote12 = ((bassNote % 12) + 12) % 12;
   var candidates = [];
   var seen = new Set();
 
-  // Per string: which frets produce chord tones? null = muted option.
+  // Per string: frets that produce a chord tone OR the required bass note.
   var opts = tuning.map(function(open) {
     var a = [null];
     for (var f = 0; f <= maxFret; f++) {
-      if (chordSet.has((open + f) % 12)) a.push(f);
+      var note = (open + f) % 12;
+      if (chordSet.has(note) || note === bassNote12) a.push(f);
     }
     return a;
   });
@@ -50,6 +54,9 @@ function findVoicings(rootNote, intervals, tuning, maxFret, maxSpan, maxResults)
         if (notes[j] === null) return;
       }
 
+      // Lowest sounding string must play the required bass note
+      if (first >= 0 && notes[first] !== bassNote12) return;
+
       seen.add(key);
       candidates.push(combo.slice());
       return;
@@ -72,17 +79,15 @@ function findVoicings(rootNote, intervals, tuning, maxFret, maxSpan, maxResults)
   dfs(0, Infinity, -Infinity);
 
   return candidates
-    .map(function(v){ return { v: v, s: scoreVoicing(v, rootNote, tuning) }; })
+    .map(function(v){ return { v: v, s: scoreVoicing(v, tuning) }; })
     .sort(function(a, b){ return b.s - a.s; })
     .slice(0, maxResults)
     .map(function(x){ return x.v; });
 }
 
-function scoreVoicing(pos, root, tuning) {
+function scoreVoicing(pos, tuning) {
   var s = 0;
-  var notes = pos.map(function(f, i){ return f === null ? null : (tuning[i]+f)%12; });
-  var first = notes.findIndex(function(n){ return n !== null; });
-  if (first >= 0 && notes[first] === root) s += 100;
+  // Bass on lowest string is guaranteed — no extra bonus needed
   s += pos.filter(function(f){ return f === 0; }).length * 8;
   s -= pos.filter(function(f){ return f === null; }).length * 12;
   s += pos.filter(function(f){ return f !== null; }).length * 4;

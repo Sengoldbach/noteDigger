@@ -2,6 +2,7 @@
 var tuningName  = 'Standard (EADGBE)';
 var filterRoot  = 0;    // C=0 by default
 var filterType  = null; // null = show all chord types
+var filterBass  = null; // null = same as each chord's root
 var viewMode    = 'graphic';
 var cache       = {};
 
@@ -25,17 +26,19 @@ var voicingInd     = document.getElementById('voicing-indicator');
 var tuningSelect   = document.getElementById('tuning-select');
 var rootFilterEl   = document.getElementById('root-filter');
 var typeFilterEl   = document.getElementById('type-filter');
+var bassFilterEl   = document.getElementById('bass-filter');
 
 // ── Voicing cache ─────────────────────────────────────────────────────────────
 function getVoicings(root, typeId) {
-  var k = root + ':' + typeId + ':' + tuningName;
+  var bass = filterBass !== null ? filterBass : root;
+  var k = root + ':' + typeId + ':' + tuningName + ':' + bass;
   if (!cache[k]) {
     var t = null;
     for (var i = 0; i < CHORD_TYPES.length; i++) {
       if (CHORD_TYPES[i].id === typeId) { t = CHORD_TYPES[i]; break; }
     }
     if (!t) return [];
-    cache[k] = findVoicings(root, t.intervals, TUNINGS[tuningName]);
+    cache[k] = findVoicings(root, t.intervals, TUNINGS[tuningName], bass);
   }
   return cache[k];
 }
@@ -97,6 +100,44 @@ function updateRootButtons() {
 }
 
 // ── Build chord type filter buttons ───────────────────────────────────────────
+// ── Build bass note filter buttons ────────────────────────────────────────────
+function buildBassFilter() {
+  // "= Root" button (default)
+  var rootBtn = document.createElement('button');
+  rootBtn.className = 'filter-btn' + (filterBass === null ? ' active' : '');
+  rootBtn.textContent = '= Root';
+  rootBtn.addEventListener('click', function() {
+    filterBass = null;
+    updateBassButtons();
+    render();
+  });
+  bassFilterEl.appendChild(rootBtn);
+
+  CHROMATIC.forEach(function(note, idx) {
+    var btn = document.createElement('button');
+    btn.className = 'filter-btn' + (filterBass === idx ? ' active' : '');
+    btn.textContent = note;
+    btn.dataset.bass = idx;
+    btn.addEventListener('click', function() {
+      filterBass = idx;
+      updateBassButtons();
+      render();
+    });
+    bassFilterEl.appendChild(btn);
+  });
+}
+
+function updateBassButtons() {
+  var btns = bassFilterEl.querySelectorAll('.filter-btn');
+  btns.forEach(function(btn, i) {
+    if (i === 0) {
+      btn.classList.toggle('active', filterBass === null);
+    } else {
+      btn.classList.toggle('active', filterBass === (i - 1));
+    }
+  });
+}
+
 function buildTypeFilter() {
   // "All" button
   var allBtn = document.createElement('button');
@@ -149,7 +190,10 @@ document.querySelectorAll('.view-btn').forEach(function(btn) {
 
 // ── Chord display name helper ─────────────────────────────────────────────────
 function chordName(rootIdx, chordType) {
-  return CHROMATIC[rootIdx] + chordType.suffix;
+  var name = CHROMATIC[rootIdx] + chordType.suffix;
+  var bass = filterBass !== null ? filterBass : rootIdx;
+  if (bass !== rootIdx) name += '/' + CHROMATIC[bass];
+  return name;
 }
 
 // ── Build a single chord card ─────────────────────────────────────────────────
@@ -310,4 +354,5 @@ function closeModal() {
 buildTuningSelect();
 buildRootFilter();
 buildTypeFilter();
+buildBassFilter();
 render();
